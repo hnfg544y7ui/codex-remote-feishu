@@ -2164,7 +2164,7 @@ retained-offline overlay 额外规则：
 
 ### 同一会话的模型与推理强度同步
 
-- 仅共享连接握手明确支持会话设置接口时启用（当前最低 Codex CLI 0.170.0）；旧后端、私有实例、准备新会话状态与固定 API Profile 保留原行为。`/model`、`/reasoning` 写入当前精确会话，其他会话、机器人默认配置、权限和 Plan 设置不变。
+- 仅共享连接握手明确支持会话设置接口时启用（当前最低 Codex CLI 0.170.0）。版本优先读取 `serverInfo.version`，其次读取 `userAgent` 首段的服务端版本，其中包括 `Codex Desktop/<版本>`。旧后端、私有实例、准备新会话状态与固定 API Profile 保留原行为。`/model`、`/reasoning` 写入当前精确会话，其他会话、机器人默认配置、权限和 Plan 设置不变。
 - 原生 `thread/settings/updated` 是会话模型与推理强度的观察来源；支持 `threadSettings.effort`，通知中的显式 null 表示自动；设置请求的 null 在当前原生接口只是“不修改”，不用于重置。共享 clear 命令仅解释限制；模型切换时不兼容的推理档位只可改为目录明确支持的默认值，否则要求用户显式指定。显式订阅与重连启动从成功 resume 的真实快照初始化；启动期只读快照通过既有 replay 延后发布，其它动作仍拒绝。历史飞书覆盖和排队时冻结的旧值不能覆盖该观察。不同实例间仅在同一非空连接合同、provider 与 generation 匹配时投影，同 UUID 不足以证明共享身份。
 - 设置请求固定 instance/thread/profile/connection；wrapper 接收回执不等于原生保存成功，原生 RPC 结果才确认保存。断连、上下文漂移、发送失败及 30 秒超时终止请求，迟到结果不能改写新选择，不自动重放。不以请求值覆盖结果前后收到的更新广播。
 - 共享既有会话的普通消息在实际派发时移除旧 model/effort 参数；精确 resume 不传模型覆盖。显式 Plan 模式先通过无覆盖 resume 刷新原生配置，再构造其必需的 model 字段，保留 Plan、权限及目标语义。新建、fork 与连接身份变化不借用另一会话的设置。

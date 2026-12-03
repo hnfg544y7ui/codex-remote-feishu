@@ -14,6 +14,8 @@ func TestSharedThreadSettingsCapabilityRequiresVerifiedSharedVersion(t *testing.
 		{"native", `{"result":{"userAgent":"codex_cli_rs/0.170.0 (Windows 10)"}}`, true, true},
 		{"production-owner", `{"result":{"userAgent":"codex-remote-owner/0.170.0 (Debian 13.0.0; aarch64) unknown (settings-capability-readonly; 1.0)"}}`, true, true},
 		{"different-client", `{"result":{"userAgent":"settings-capability-readonly/0.170.1 (Linux) unknown (client; 1.0)"}}`, true, true},
+		{"desktop-owner", `{"result":{"userAgent":"Codex Desktop/0.171.0 (Windows 10.0.26300; x86_64) unknown (Codex Remote Headless; v1.5.0.11)"}}`, true, true},
+		{"old-desktop-owner", `{"result":{"userAgent":"Codex Desktop/0.169.9 (Windows 10) unknown (client; 0.171.0)"}}`, true, false},
 		{"old-owner", `{"result":{"userAgent":"codex-remote-owner/0.169.0 (Linux) unknown (client; 0.170.0)"}}`, true, false},
 		{"owner-unknown-version", `{"result":{"userAgent":"codex-remote-owner/futurebad (Linux) unknown (client; 0.170.0)"}}`, true, false},
 		{"owner-missing-version", `{"result":{"userAgent":"codex-remote-owner (Linux) unknown (codex/0.170.0)"}}`, true, false},

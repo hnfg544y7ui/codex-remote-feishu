@@ -6,10 +6,9 @@ import (
 	"strconv"
 )
 
-// The native initialize response uses the connecting client's name in its
-// first user-agent segment (for example codex-remote-owner), while its version
-// is the server version. Never search later platform/client details for it.
-var sharedCodexAgentVersion = regexp.MustCompile(`(?i)^[a-z0-9][a-z0-9._-]*[/ ]v?(\d+)\.(\d+)\.(\d+)(?:[ +(-]|$)`)
+// The first user-agent segment contains the server version. The originator
+// can be a single token or Codex Desktop. Later details contain client versions.
+var sharedCodexAgentVersion = regexp.MustCompile(`(?i)^(?:[a-z0-9][a-z0-9._-]*|codex desktop)[/ ]v?(\d+)\.(\d+)\.(\d+)(?:[ +(-]|$)`)
 var sharedCodexServerVersion = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$`)
 
 func (r *codexBackendRuntime) observeSharedSettingsVersion(frame []byte) {
