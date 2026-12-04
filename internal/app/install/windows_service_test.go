@@ -153,6 +153,8 @@ func TestInstallTaskSchedulerLogonRegistersXMLTask(t *testing.T) {
 	taskName := taskSchedulerTaskNameForInstance("stable")
 	mustContain := []string{
 		"Register-ScheduledTask",
+		"$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero)",
+		"-Principal $principal -Settings $settings",
 		"-AtLogOn",
 		taskName,
 		"codex-remote.exe",

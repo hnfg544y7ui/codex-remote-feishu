@@ -90,7 +90,8 @@ func buildTaskSchedulerRegisterScript(state InstallState) (string, error) {
 			"$action = New-ScheduledTaskAction -Execute %s -Argument %s -WorkingDirectory %s; "+
 			"$trigger = New-ScheduledTaskTrigger -AtLogOn -User %s; "+
 			"$principal = New-ScheduledTaskPrincipal -UserId %s -LogonType Interactive -RunLevel Limited; "+
-			"Register-ScheduledTask -TaskName %s -Action $action -Trigger $trigger -Principal $principal -Description %s -Force | Out-Null "+
+			"$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero); "+
+			"Register-ScheduledTask -TaskName %s -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description %s -Force | Out-Null "+
 			"} catch { Write-Error ($_.Exception.Message); exit 1 }",
 		psSingleQuote(binaryPath),
 		psSingleQuote(arguments),
