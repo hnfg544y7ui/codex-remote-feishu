@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/kxn/codex-remote-feishu/internal/core/control"
 	"github.com/kxn/codex-remote-feishu/internal/core/render"
 )
 
@@ -173,6 +174,64 @@ func TestCodexOutputFileCitationKeepsAccessChecksAndAssistantBoundary(t *testing
 func outputFileCitation(file string) string {
 	quoted, _ := json.Marshal(file)
 	return codexFileCitationPrefix + "{path=" + string(quoted) + ` purpose="output"}`
+}
+
+func TestRequestedOutputDelivery(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		mode           control.FeishuOutputDelivery
+		linkWorks      bool
+		wantLink       bool
+		wantAttachment bool
+	}{
+		{name: "link", mode: control.FeishuOutputLinkOrAttachment, linkWorks: true, wantLink: true},
+		{name: "fallback", mode: control.FeishuOutputLinkOrAttachment, wantAttachment: true},
+		{name: "direct", mode: control.FeishuOutputAttachment, linkWorks: true, wantAttachment: true},
+		{name: "no user request"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			file := writePreviewFile(t, filepath.Join(root, "outputs", "测试.docx"), "latest file bytes")
+			citation := outputFileCitation(file)
+			req := citationPreviewRequest(root, citation+"\n"+citation)
+			req.OutputFileMode = tc.mode
+			p := NewDriveMarkdownPreviewer(nil, MarkdownPreviewConfig{ProcessCWD: root, CacheDir: t.TempDir()})
+			web := &fakeWebPreviewPublisher{returnErr: errors.New("preview unavailable")}
+			if tc.linkWorks {
+				web = &fakeWebPreviewPublisher{baseURL: "https://preview.example/g/shared/?t=test"}
+			}
+			p.SetWebPreviewPublisher(web)
+			result, err := p.RewriteFinalBlock(t.Context(), req)
+			if tc.mode != 0 && err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantLink != strings.Contains(result.Block.Text, "https://preview.example/") {
+				t.Fatalf("incorrect link output: %q", result.Block.Text)
+			}
+			if tc.wantAttachment {
+				if len(result.OutputFiles) != 1 || string(result.OutputFiles[0].Data) != "latest file bytes" {
+					t.Fatalf("expected one verified attachment: %#v", result.OutputFiles)
+				}
+			} else if len(result.OutputFiles) != 0 {
+				t.Fatalf("unexpected attachment: %#v", result.OutputFiles)
+			}
+			if tc.mode == control.FeishuOutputAttachment && len(web.issuedFor) != 0 {
+				t.Fatal("attachment request attempted publication as a link")
+			}
+		})
+	}
+}
+
+func TestRequestedOutputDeliveryRejectsPathOutsideOutputs(t *testing.T) {
+	root := t.TempDir()
+	file := writePreviewFile(t, filepath.Join(root, "reference.md"), "reference bytes")
+	req := citationPreviewRequest(root, outputFileCitation(file))
+	req.OutputFileMode = control.FeishuOutputAttachment
+	p := NewDriveMarkdownPreviewer(nil, MarkdownPreviewConfig{ProcessCWD: root, CacheDir: t.TempDir()})
+	result, err := p.RewriteFinalBlock(t.Context(), req)
+	if err == nil || len(result.OutputFiles) != 0 || strings.Contains(result.Block.Text, file) || !strings.Contains(result.Block.Text, "/sendfile") {
+		t.Fatalf("unsafe output or missing failure feedback: %#v %v", result, err)
+	}
 }
 
 func citationPreviewRequest(root, text string) FinalBlockPreviewRequest {

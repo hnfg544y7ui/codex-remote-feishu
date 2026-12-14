@@ -12,7 +12,9 @@ import (
 )
 
 type previewRewriteRuntime struct {
-	dirty bool
+	outputFiles      []OutputAttachment
+	outputReferenced bool
+	dirty            bool
 }
 
 type previewManagedCleanupCandidate struct {

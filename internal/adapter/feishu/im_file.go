@@ -9,6 +9,7 @@ import (
 
 	gatewaypkg "github.com/kxn/codex-remote-feishu/internal/adapter/feishu/gateway"
 	"github.com/kxn/codex-remote-feishu/internal/xutil"
+	larkim "github.com/larksuite/oapi-sdk-go/v3/service/im/v1"
 )
 
 type IMFileSender interface {
@@ -21,6 +22,7 @@ type IMFileSendRequest struct {
 	ChatID           string
 	ActorUserID      string
 	Path             string
+	DeliveryID       string
 }
 
 type IMFileSendResult struct {
@@ -97,7 +99,12 @@ func (g *LiveGateway) SendIMFile(ctx context.Context, req IMFileSendRequest) (IM
 		}
 	}
 	body, _ := json.Marshal(map[string]string{"file_key": fileKey})
-	resp, err := g.sendSurfaceMedia(ctx, req.SurfaceSessionID, req.ChatID, receiveIDType, receiveID, "file", string(body))
+	var resp *larkim.CreateMessageResp
+	if req.DeliveryID == "" {
+		resp, err = g.sendSurfaceMedia(ctx, req.SurfaceSessionID, req.ChatID, receiveIDType, receiveID, "file", string(body))
+	} else {
+		resp, err = g.sendIdentifiedFile(ctx, req, receiveIDType, receiveID, string(body))
+	}
 	if err != nil {
 		return result, &IMFileSendError{
 			Code: IMFileSendErrorSendFailed,

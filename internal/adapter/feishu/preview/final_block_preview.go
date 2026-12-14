@@ -24,6 +24,7 @@ type FinalBlockPreviewRequest struct {
 	WorkspaceRoot    string
 	ThreadCWD        string
 	PreviewGrantKey  string
+	OutputFileMode   control.FeishuOutputDelivery
 	TurnDiffSnapshot *control.TurnDiffSnapshot
 	Block            render.Block
 }
@@ -31,6 +32,12 @@ type FinalBlockPreviewRequest struct {
 type FinalBlockPreviewResult struct {
 	Block           render.Block
 	TurnDiffPreview *control.TurnDiffPreview
+	OutputFiles     []OutputAttachment
+}
+
+type OutputAttachment struct {
+	Path string
+	Data []byte
 }
 
 type PreviewLocation struct {
