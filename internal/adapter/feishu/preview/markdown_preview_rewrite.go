@@ -33,8 +33,12 @@ func (p *DriveMarkdownPreviewer) RewriteFinalBlock(ctx context.Context, req Fina
 
 	runtime := &previewRewriteRuntime{}
 	rewritten, changed, dirty, rewriteErr := p.rewriteMarkdownLinks(ctx, req, principals, runtime)
+	result.OutputFiles = runtime.outputFiles
 	if changed {
 		result.Block.Text = rewritten
+	}
+	if req.OutputFileMode != 0 && !runtime.outputReferenced {
+		result.Block.Text += "\n\n未识别到本轮要交付的文件。可以用 /sendfile 选择工作区内的文件。"
 	}
 	if changed || dirty {
 		p.stateMu.Lock()

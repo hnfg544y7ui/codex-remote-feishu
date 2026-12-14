@@ -478,7 +478,7 @@ func (s *Service) promptSendCommandAndGuardEventsFromQueueItem(surface *state.Su
 		},
 		Target: dispatchPlan.LegacyTarget(),
 		Prompt: agentproto.Prompt{
-			Inputs: item.Inputs,
+			Inputs: promptInputsWithFeishuOutputDelivery(surface, item),
 		},
 		Overrides: agentproto.PromptOverrides{
 			UseThreadSettings: useThreadSettings,

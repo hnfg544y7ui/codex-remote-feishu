@@ -165,3 +165,45 @@ func TestTopicSDKReplyUsesNativeThreadMode(t *testing.T) {
 		t.Fatal("SDK request omitted reply_in_thread=true")
 	}
 }
+
+func TestOutputAttachmentTopicReplyUsesDeterministicUUID(t *testing.T) {
+	const deliveryID = "b76de6c11ab74aefbfc78cd02b67e3e6"
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open-apis/auth/v3/tenant_access_token/internal":
+			_, _ = w.Write([]byte(`{"code":0,"tenant_access_token":"output-file-token","expire":3600}`))
+		case "/open-apis/im/v1/messages/om_root/reply":
+			var body struct {
+				ReplyInThread bool   `json:"reply_in_thread"`
+				MsgType       string `json:"msg_type"`
+				UUID          string `json:"uuid"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || !body.ReplyInThread || body.MsgType != "file" || body.UUID != deliveryID {
+				t.Errorf("unexpected attachment reply: %+v %v", body, err)
+			}
+			calls++
+			_, _ = w.Write([]byte(`{"code":0,"data":{"message_id":"om_file","root_id":"om_root","chat_id":"oc_1","thread_id":"omt_1"}}`))
+		default:
+			t.Errorf("unexpected endpoint %s", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer server.Close()
+	g := NewLiveGateway(LiveGatewayConfig{GatewayID: "topic-output", AppID: "output-test", AppSecret: "unused", Domain: server.URL})
+	g.uploadFilePathFn = func(context.Context, string) (string, string, error) {
+		return "file_test", "report.md", nil
+	}
+	for i := 0; i < 2; i++ {
+		result, err := g.SendIMFile(t.Context(), IMFileSendRequest{GatewayID: "topic-output",
+			SurfaceSessionID: feishuidentity.TopicRef("topic-output", "oc_1", "om_root").SurfaceID(),
+			ChatID:           "oc_1", ActorUserID: "ou_test", Path: "/tmp/report.md", DeliveryID: deliveryID})
+		if err != nil || result.MessageID != "om_file" {
+			t.Fatalf("unexpected delivery receipt: %#v %v", result, err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("expected to verify the same UUID on each attempt, got %d calls", calls)
+	}
+}

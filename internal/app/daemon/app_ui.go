@@ -247,9 +247,10 @@ func (a *App) deliverUIEventWithContextMode(ctx context.Context, event eventcont
 	}
 	log.Printf("ui event: surface=%s chat=%s actor=%s kind=%s", event.SurfaceSessionID, chatID, actorUserID, event.Kind)
 	var (
-		previewReq previewpkg.FinalBlockPreviewRequest
-		previewErr error
-		didPreview bool
+		previewReq  previewpkg.FinalBlockPreviewRequest
+		previewErr  error
+		didPreview  bool
+		outputFiles []previewpkg.OutputAttachment
 	)
 	if a.finalBlockPreviewer != nil && event.Kind == eventcontract.KindBlockCommitted && event.Block != nil {
 		previewCtx, previewCancel := a.newTimeoutContext(ctx, a.finalPreviewTimeout)
@@ -261,6 +262,7 @@ func (a *App) deliverUIEventWithContextMode(ctx context.Context, event eventcont
 			WorkspaceRoot:    a.previewWorkspaceRoot(event.SurfaceSessionID, *event.Block),
 			ThreadCWD:        a.previewThreadCWD(event.SurfaceSessionID, *event.Block),
 			PreviewGrantKey:  a.previewGrantKey(gatewayID, event.SurfaceSessionID, *event.Block),
+			OutputFileMode:   requestedOutputFileMode(event),
 			TurnDiffSnapshot: event.TurnDiffSnapshot,
 			Block:            *event.Block,
 		}
@@ -280,6 +282,7 @@ func (a *App) deliverUIEventWithContextMode(ctx context.Context, event eventcont
 		previewErr = err
 		event.Block = &previewResult.Block
 		event.TurnDiffPreview = previewResult.TurnDiffPreview
+		outputFiles = previewResult.OutputFiles
 		if err != nil {
 			log.Printf(
 				"final block preview rewrite failed (continuing without preview rewrite): surface=%s instance=%s thread=%s item=%s err=%v",
@@ -352,8 +355,11 @@ func (a *App) deliverUIEventWithContextMode(ctx context.Context, event eventcont
 		return err
 	}
 	a.recordUIEventDelivery(event, operations)
-	if didPreview {
+	if didPreview && len(outputFiles) == 0 {
 		a.maybeScheduleSecondChanceFinalPatchLocked(gatewayID, chatID, event, operations, previewReq, previewErr)
+	}
+	if len(outputFiles) != 0 {
+		a.sendOutputAttachmentsLocked(ctx, event, gatewayID, chatID, actorUserID, outputFiles, appLocked)
 	}
 	a.traceAssistantBlock(event)
 	return nil

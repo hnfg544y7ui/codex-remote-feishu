@@ -32,6 +32,9 @@ func (p *DriveMarkdownPreviewer) rewriteCodexOutputFileCitation(
 	if !citation.valid {
 		return text[start:citation.end], false, nil
 	}
+	if req.OutputFileMode != 0 {
+		return p.deliverRequestedOutput(ctx, req, principals, runtime, scopeKey, rewrittenTargets, citation, baseOffset)
+	}
 	replacement, changed, errs := p.rewritePreviewReferenceTarget(
 		ctx, req, principals, runtime, scopeKey, rewrittenTargets, citation.path,
 		baseOffset+citation.pathStart, baseOffset+citation.pathEnd,

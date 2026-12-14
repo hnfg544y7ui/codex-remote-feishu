@@ -14,13 +14,21 @@ import (
 
 // replyTopicMessage never substitutes a chat-level create when the reply fails.
 func (g *LiveGateway) replyTopicMessage(ctx context.Context, messageID, msgType, content string) (*larkim.ReplyMessageResp, error) {
+	return g.replyTopicMessageWithUUID(ctx, messageID, msgType, content, "")
+}
+
+func (g *LiveGateway) replyTopicMessageWithUUID(ctx context.Context, messageID, msgType, content, uuid string) (*larkim.ReplyMessageResp, error) {
 	return DoSDK(ctx, g.broker, CallSpec{
 		GatewayID: g.config.GatewayID, API: "im.v1.message.reply", Class: CallClassIMSend,
 		Priority: CallPriorityInteractive, ResourceKey: FeishuResourceKey{MessageID: messageID},
 		Retry: RetryRateLimitOnly, Permission: PermissionCooldownOnly,
 	}, func(callCtx context.Context, client *lark.Client) (*larkim.ReplyMessageResp, error) {
+		body := larkim.NewReplyMessageReqBodyBuilder().MsgType(msgType).Content(content).ReplyInThread(true)
+		if uuid != "" {
+			body.Uuid(uuid)
+		}
 		resp, err := client.Im.V1.Message.Reply(callCtx, larkim.NewReplyMessageReqBuilder().MessageId(messageID).
-			Body(larkim.NewReplyMessageReqBodyBuilder().MsgType(msgType).Content(content).ReplyInThread(true).Build()).Build())
+			Body(body.Build()).Build())
 		if err != nil {
 			return resp, err
 		}
@@ -32,6 +40,26 @@ func (g *LiveGateway) replyTopicMessage(ctx context.Context, messageID, msgType,
 		}
 		return resp, nil
 	})
+}
+
+func (g *LiveGateway) sendIdentifiedFile(ctx context.Context, req IMFileSendRequest, receiveIDType, receiveID, content string) (*larkim.CreateMessageResp, error) {
+	ref, topic, err := g.topicTransportRef(req.SurfaceSessionID, req.ChatID)
+	if err != nil {
+		return nil, err
+	}
+	if !topic {
+		return g.createMessageWithUUID(ctx, receiveIDType, receiveID, "file", content, req.DeliveryID)
+	}
+	reply, err := g.replyTopicMessageWithUUID(ctx, ref.TopicRootMessageID(), "file", content, req.DeliveryID)
+	if err != nil {
+		return nil, err
+	}
+	if err := topicReplyReceipt(ref, reply); err != nil {
+		return nil, err
+	}
+	return &larkim.CreateMessageResp{ApiResp: reply.ApiResp, CodeError: reply.CodeError,
+		Data: &larkim.CreateMessageRespData{MessageId: reply.Data.MessageId, RootId: reply.Data.RootId,
+			ThreadId: reply.Data.ThreadId, ChatId: reply.Data.ChatId}}, nil
 }
 
 func (g *LiveGateway) topicTransportRef(surfaceID, chatID string) (feishuidentity.SurfaceRef, bool, error) {

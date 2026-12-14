@@ -47,6 +47,7 @@ func (a *App) maybeScheduleSecondChanceFinalPatchLocked(gatewayID, chatID string
 	sentBlock := *event.Block
 	sentBlock.Text = primary.FinalSourceBody()
 	previewReq.Block = sentBlock
+	previewReq.OutputFileMode = 0
 	job := secondChanceFinalPatchJob{
 		GatewayID:            strings.TrimSpace(gatewayID),
 		ChatID:               strings.TrimSpace(chatID),

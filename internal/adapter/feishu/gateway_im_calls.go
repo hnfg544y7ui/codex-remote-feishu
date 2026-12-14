@@ -150,6 +150,10 @@ func decodeBase64Image(value string) ([]byte, error) {
 }
 
 func (g *LiveGateway) createMessage(ctx context.Context, receiveIDType, receiveID, msgType, content string) (*larkim.CreateMessageResp, error) {
+	return g.createMessageWithUUID(ctx, receiveIDType, receiveID, msgType, content, "")
+}
+
+func (g *LiveGateway) createMessageWithUUID(ctx context.Context, receiveIDType, receiveID, msgType, content, uuid string) (*larkim.CreateMessageResp, error) {
 	return DoSDK(ctx, g.broker, CallSpec{
 		GatewayID: g.config.GatewayID,
 		API:       "im.v1.message.create",
@@ -161,13 +165,13 @@ func (g *LiveGateway) createMessage(ctx context.Context, receiveIDType, receiveI
 		Retry:      RetryRateLimitOnly,
 		Permission: PermissionCooldownOnly,
 	}, func(callCtx context.Context, client *lark.Client) (*larkim.CreateMessageResp, error) {
+		body := larkim.NewCreateMessageReqBodyBuilder().ReceiveId(receiveID).MsgType(msgType).Content(content)
+		if uuid != "" {
+			body.Uuid(uuid)
+		}
 		resp, err := client.Im.V1.Message.Create(callCtx, larkim.NewCreateMessageReqBuilder().
 			ReceiveIdType(receiveIDType).
-			Body(larkim.NewCreateMessageReqBodyBuilder().
-				ReceiveId(receiveID).
-				MsgType(msgType).
-				Content(content).
-				Build()).
+			Body(body.Build()).
 			Build())
 		if err != nil {
 			return resp, err

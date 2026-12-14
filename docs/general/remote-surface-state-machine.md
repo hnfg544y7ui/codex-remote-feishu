@@ -1,7 +1,7 @@
 # Remote Surface 核心状态机
 
 > Type: `general`
-> Updated: `2026-11-20`
+> Updated: `2026-12-14`
 > Summary: 飞书话题空闲时可切换已有会话；新目标可用并持久化后才改变绑定，失败或重启保留已提交目标；消息撤回按消息归属处理，不要求任务操作者身份。
 > 1. visible 但 contract mismatch 的 workspace/session 仍然可见，不会再被 `/list`、`/use`、workspace recency、target picker 直接吞掉；
 > 2. 这些 mismatch 候选不会再假装“可直接接管”；
@@ -1198,6 +1198,7 @@ Codex headless 的 `/workspace list`、`/list`、`/use`、`/useall` 在接入 de
 1. 普通用户输入 item：
    1. `SourceMessageID` / `SourceMessageIDs` 用于 pending、typing、revoke、reaction 投影。
    2. 最终回复默认 reply 到同一条原用户消息。
+   3. 显式请求交付文件时，队列保留原始用户文本，交付格式提示仅加入实际模型输入。附件使用最终回复对应的原飞书会话和发送身份。
 2. autowhip item：
    1. `SourceMessageID` 为空，不再触发 pending / typing / thumbs projection。
    2. `ReplyToMessageID` 单独保留原用户消息锚点。

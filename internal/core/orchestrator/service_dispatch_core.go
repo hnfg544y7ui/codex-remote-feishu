@@ -31,6 +31,17 @@ func newRemoteTurnBindingForQueueItem(surface *state.SurfaceConsoleRecord, inst 
 	}
 }
 
+func promptInputsWithFeishuOutputDelivery(surface *state.SurfaceConsoleRecord, item *state.QueueItemRecord) []agentproto.Input {
+	if item.SourceKind != state.QueueItemSourceUser || item.SourceMessageID == "" ||
+		!strings.HasPrefix(surface.SurfaceSessionID, "feishu:") ||
+		control.FeishuOutputDeliveryForText(item.SourceMessagePreview) == 0 {
+		return item.Inputs
+	}
+	return append(append([]agentproto.Input(nil), item.Inputs...), agentproto.Input{
+		Type: agentproto.InputText, Text: control.FeishuOutputDeliveryPrompt,
+	})
+}
+
 func (s *Service) bindPendingRemoteTurn(instanceID string, binding *remoteTurnBinding) {
 	if s == nil || s.turns == nil {
 		return
