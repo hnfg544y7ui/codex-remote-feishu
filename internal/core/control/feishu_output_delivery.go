@@ -7,6 +7,7 @@ type FeishuOutputDelivery uint8
 const (
 	FeishuOutputLinkOrAttachment FeishuOutputDelivery = iota + 1
 	FeishuOutputAttachment
+	FeishuOutputAutomatic
 )
 
 // FeishuOutputDeliveryForText reads the user's delivery choice, never model output.
@@ -21,6 +22,8 @@ func FeishuOutputDeliveryForText(text string) FeishuOutputDelivery {
 		return 0
 	}
 }
+
+const FeishuAutoOutputPrompt = "飞书交付规则（仅适用于本轮需要交付成品文件时）：将本轮新生成或更新且适合发给当前聊天的成品放在工作区 outputs/ 下，最终回答用单独一行 :codex-file-citation{path=\"绝对路径\" purpose=\"output\"} 标记每个成品，路径使用 JSON 转义。Remote 会发送附件。不要标记源码、凭据、临时文件、参考资料或用户不希望发送的文件。普通问答忽略此规则。"
 
 const FeishuOutputDeliveryPrompt = `
 

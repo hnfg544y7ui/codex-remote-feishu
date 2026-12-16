@@ -2,6 +2,7 @@ package eventcontract
 
 import (
 	"strings"
+	"time"
 
 	"github.com/kxn/codex-remote-feishu/internal/core/agentproto"
 	"github.com/kxn/codex-remote-feishu/internal/core/control"
@@ -36,6 +37,7 @@ func (meta EventMeta) Normalized() EventMeta {
 }
 
 type Event struct {
+	OutputTurnStartedAt      time.Time
 	Kind                     Kind
 	GatewayID                string
 	SurfaceSessionID         string

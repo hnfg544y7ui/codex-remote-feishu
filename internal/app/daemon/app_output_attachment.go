@@ -23,7 +23,29 @@ func requestedOutputFileMode(event eventcontract.Event) control.FeishuOutputDeli
 		event.Block == nil || !event.Block.Final || event.Block.TurnID == "" {
 		return 0
 	}
-	return control.FeishuOutputDeliveryForText(event.SourceMessagePreview)
+	mode := control.FeishuOutputDeliveryForText(event.SourceMessagePreview)
+	if mode == 0 && !source.IsChat() && !event.OutputTurnStartedAt.IsZero() {
+		return control.FeishuOutputAutomatic
+	}
+	return mode
+}
+
+// Multiple final blocks and duplicate completion events share a turn. Keep
+// only delivery hashes, never file bytes. Feishu UUIDs cover later replays.
+type outputDeliveryHistory struct {
+	ids  [256]string
+	next int
+}
+
+func (h *outputDeliveryHistory) reserve(id string) bool {
+	for _, prior := range h.ids {
+		if prior == id {
+			return false
+		}
+	}
+	h.ids[h.next] = id
+	h.next = (h.next + 1) % len(h.ids)
+	return true
 }
 
 func (a *App) sendOutputAttachmentsLocked(ctx context.Context, event eventcontract.Event, gatewayID, chatID, actorID string, files []previewpkg.OutputAttachment, appLocked bool) {
@@ -32,12 +54,22 @@ func (a *App) sendOutputAttachmentsLocked(ctx context.Context, event eventcontra
 		if appLocked {
 			a.mu.Unlock()
 		}
+		id := outputAttachmentDeliveryID(event, file)
+		a.mu.Lock()
+		first := a.outputDeliveries.reserve(id)
+		a.mu.Unlock()
+		if !first {
+			if appLocked {
+				a.mu.Lock()
+			}
+			continue
+		}
 		name := filepath.Base(file.Path)
 		var err error
 		if available {
 			request := feishu.IMFileSendRequest{
 				GatewayID: gatewayID, SurfaceSessionID: event.SurfaceSessionID, ChatID: chatID, ActorUserID: actorID,
-				DeliveryID: outputAttachmentDeliveryID(event, file),
+				DeliveryID: id,
 			}
 			err = a.sendOutputAttachment(ctx, sender, request, file)
 		} else {
@@ -50,15 +82,20 @@ func (a *App) sendOutputAttachmentsLocked(ctx context.Context, event eventcontra
 			continue
 		}
 		log.Printf("output attachment failed: surface=%s turn=%s err=%v", event.SurfaceSessionID, event.Block.TurnID, err)
-		failure := eventcontract.Event{
-			Kind: eventcontract.KindNotice, GatewayID: gatewayID, SurfaceSessionID: event.SurfaceSessionID,
-			Notice: &control.Notice{Code: "output_attachment_failed", Title: "文件发送未确认",
-				Text: fmt.Sprintf("飞书未确认收到 %s。请先查看当前话题，再用 /sendfile 补发。", name), ThemeKey: "error"},
-		}
+		failure := outputRetryPage(event.SurfaceSessionID, name)
+		failure.GatewayID = gatewayID
 		if notifyErr := a.deliverUIEventWithContextMode(ctx, failure, appLocked); notifyErr != nil {
 			log.Printf("output attachment failure notice failed: surface=%s err=%v", event.SurfaceSessionID, notifyErr)
 		}
 	}
+}
+
+// Reuse the owner-checked file picker. An uncertain send may already have
+// arrived; the user confirms the current file instead of replaying a stale path.
+func outputRetryPage(surfaceID, name string) eventcontract.Event {
+	return ownerCardPageEvent(surfaceID, "", "", "文件发送未确认", "error",
+		control.CommandCatalogSummarySections(fmt.Sprintf("飞书未确认收到 %s。请先检查聊天，若未收到可重新选择文件发送。也可用 /sendfile。", name)), nil,
+		[]control.CommandCatalogButton{control.FeishuLocalPageCommandButton("重试发送（选择文件）", "/sendfile", "primary", false)}, false)
 }
 
 func (a *App) sendOutputAttachment(ctx context.Context, sender feishu.IMFileSender, request feishu.IMFileSendRequest, file previewpkg.OutputAttachment) error {

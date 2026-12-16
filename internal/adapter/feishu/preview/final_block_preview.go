@@ -3,6 +3,7 @@ package preview
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/kxn/codex-remote-feishu/internal/core/control"
 	"github.com/kxn/codex-remote-feishu/internal/core/render"
@@ -17,16 +18,17 @@ type FinalBlockPreviewMaintenanceService interface {
 }
 
 type FinalBlockPreviewRequest struct {
-	GatewayID        string
-	SurfaceSessionID string
-	ChatID           string
-	ActorUserID      string
-	WorkspaceRoot    string
-	ThreadCWD        string
-	PreviewGrantKey  string
-	OutputFileMode   control.FeishuOutputDelivery
-	TurnDiffSnapshot *control.TurnDiffSnapshot
-	Block            render.Block
+	GatewayID           string
+	SurfaceSessionID    string
+	ChatID              string
+	ActorUserID         string
+	WorkspaceRoot       string
+	ThreadCWD           string
+	PreviewGrantKey     string
+	OutputFileMode      control.FeishuOutputDelivery
+	OutputTurnStartedAt time.Time
+	TurnDiffSnapshot    *control.TurnDiffSnapshot
+	Block               render.Block
 }
 
 type FinalBlockPreviewResult struct {
