@@ -110,6 +110,11 @@ func TestAutoWhipQueueItemDoesNotSendQueuedStartReply(t *testing.T) {
 
 func setupQueuedStartNoticeSurface(t *testing.T, svc *Service) *state.SurfaceConsoleRecord {
 	t.Helper()
+	return setupQueuedSurface(t, svc, "surface-1")
+}
+
+func setupQueuedSurface(t *testing.T, svc *Service, id string) *state.SurfaceConsoleRecord {
+	t.Helper()
 	svc.UpsertInstance(&state.InstanceRecord{
 		InstanceID:              "inst-1",
 		DisplayName:             "droid",
@@ -124,19 +129,19 @@ func setupQueuedStartNoticeSurface(t *testing.T, svc *Service) *state.SurfaceCon
 	})
 	svc.ApplySurfaceAction(control.Action{
 		Kind:             control.ActionAttachInstance,
-		SurfaceSessionID: "surface-1",
+		SurfaceSessionID: id,
 		ChatID:           "chat-1",
 		ActorUserID:      "user-1",
 		InstanceID:       "inst-1",
 	})
 	svc.ApplySurfaceAction(control.Action{
 		Kind:             control.ActionUseThread,
-		SurfaceSessionID: "surface-1",
+		SurfaceSessionID: id,
 		ChatID:           "chat-1",
 		ActorUserID:      "user-1",
 		ThreadID:         "thread-1",
 	})
-	surface := svc.root.Surfaces["surface-1"]
+	surface := svc.root.Surfaces[id]
 	if surface == nil {
 		t.Fatal("expected attached surface")
 	}

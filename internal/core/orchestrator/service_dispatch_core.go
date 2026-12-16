@@ -8,6 +8,7 @@ import (
 	"github.com/kxn/codex-remote-feishu/internal/core/control"
 	"github.com/kxn/codex-remote-feishu/internal/core/eventcontract"
 	"github.com/kxn/codex-remote-feishu/internal/core/state"
+	"github.com/kxn/codex-remote-feishu/internal/feishuidentity"
 	"github.com/kxn/codex-remote-feishu/internal/xutil"
 )
 
@@ -32,14 +33,32 @@ func newRemoteTurnBindingForQueueItem(surface *state.SurfaceConsoleRecord, inst 
 }
 
 func promptInputsWithFeishuOutputDelivery(surface *state.SurfaceConsoleRecord, item *state.QueueItemRecord) []agentproto.Input {
-	if item.SourceKind != state.QueueItemSourceUser || item.SourceMessageID == "" ||
-		!strings.HasPrefix(surface.SurfaceSessionID, "feishu:") ||
-		control.FeishuOutputDeliveryForText(item.SourceMessagePreview) == 0 {
+	ref, ok := feishuidentity.ParseSurfaceRef(surface.SurfaceSessionID)
+	if !ok || item.SourceKind != state.QueueItemSourceUser || item.SourceMessageID == "" {
+		return item.Inputs
+	}
+	prompt := control.FeishuAutoOutputPrompt
+	if control.FeishuOutputDeliveryForText(item.SourceMessagePreview) != 0 {
+		prompt = control.FeishuOutputDeliveryPrompt
+	} else if ref.IsChat() {
+		// Room-wide messages keep explicit opt-in. Auto delivery belongs to a DM or topic.
 		return item.Inputs
 	}
 	return append(append([]agentproto.Input(nil), item.Inputs...), agentproto.Input{
-		Type: agentproto.InputText, Text: control.FeishuOutputDeliveryPrompt,
+		Type: agentproto.InputText, Text: prompt,
 	})
+}
+
+// Only a live user dispatch can authorize automatic delivery. In particular,
+// replay and desktop-originated text have no matching queue item.
+func (s *Service) outputTurnStart(surface *state.SurfaceConsoleRecord, instanceID, threadID, turnID string) time.Time {
+	b := s.lookupRemoteTurn(instanceID, threadID, turnID)
+	if b != nil && b.TurnID == turnID && b.SurfaceSessionID == surface.SurfaceSessionID && b.SourceMessageID != "" {
+		if item := surface.QueueItems[b.QueueItemID]; item != nil && item.SourceKind == state.QueueItemSourceUser {
+			return b.StartedAt
+		}
+	}
+	return time.Time{}
 }
 
 func (s *Service) bindPendingRemoteTurn(instanceID string, binding *remoteTurnBinding) {

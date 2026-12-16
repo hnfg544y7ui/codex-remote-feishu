@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/kxn/codex-remote-feishu/internal/core/control"
 	"github.com/kxn/codex-remote-feishu/internal/core/markdown"
 	"github.com/kxn/codex-remote-feishu/internal/core/render"
 )
@@ -37,7 +38,7 @@ func (p *DriveMarkdownPreviewer) RewriteFinalBlock(ctx context.Context, req Fina
 	if changed {
 		result.Block.Text = rewritten
 	}
-	if req.OutputFileMode != 0 && !runtime.outputReferenced {
+	if req.OutputFileMode != 0 && req.OutputFileMode != control.FeishuOutputAutomatic && !runtime.outputReferenced {
 		result.Block.Text += "\n\n未识别到本轮要交付的文件。可以用 /sendfile 选择工作区内的文件。"
 	}
 	if changed || dirty {
@@ -255,6 +256,14 @@ func (p *DriveMarkdownPreviewer) rewriteMarkdownLinksPlain(
 			end, label, rawTarget, ok := markdown.ParseMarkdownLinkAt(text, i)
 			if ok {
 				builder.WriteString(text[last:i])
+				if req.OutputFileMode != 0 && markedAttachmentLink(text, i, rawTarget) {
+					citation := codexOutputFileCitation{path: rawTarget, pathStart: i + len(label) + 3, pathEnd: end - 1}
+					replacement, _, problems := p.deliverRequestedOutput(ctx, req, principals, runtime, scopeKey, rewrittenTargets, citation, baseOffset)
+					builder.WriteString(replacement)
+					errs = append(errs, problems...)
+					changed, last, i = true, end, end
+					continue
+				}
 				replacement, rewrittenChanged, rewrittenErrs := p.rewritePreviewReferenceTarget(
 					ctx,
 					req,

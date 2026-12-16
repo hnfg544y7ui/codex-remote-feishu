@@ -101,6 +101,7 @@ type App struct {
 	projector           *feishu.Projector
 	gateway             feishu.Gateway
 	finalBlockPreviewer previewpkg.FinalBlockPreviewService
+	outputDeliveries    outputDeliveryHistory
 	relay               *relayws.Server
 	serverIdentity      agentproto.ServerIdentity
 	debugRelayFlow      bool

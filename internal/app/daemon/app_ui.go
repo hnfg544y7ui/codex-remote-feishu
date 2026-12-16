@@ -255,16 +255,17 @@ func (a *App) deliverUIEventWithContextMode(ctx context.Context, event eventcont
 	if a.finalBlockPreviewer != nil && event.Kind == eventcontract.KindBlockCommitted && event.Block != nil {
 		previewCtx, previewCancel := a.newTimeoutContext(ctx, a.finalPreviewTimeout)
 		previewReq = previewpkg.FinalBlockPreviewRequest{
-			GatewayID:        gatewayID,
-			SurfaceSessionID: event.SurfaceSessionID,
-			ChatID:           chatID,
-			ActorUserID:      actorUserID,
-			WorkspaceRoot:    a.previewWorkspaceRoot(event.SurfaceSessionID, *event.Block),
-			ThreadCWD:        a.previewThreadCWD(event.SurfaceSessionID, *event.Block),
-			PreviewGrantKey:  a.previewGrantKey(gatewayID, event.SurfaceSessionID, *event.Block),
-			OutputFileMode:   requestedOutputFileMode(event),
-			TurnDiffSnapshot: event.TurnDiffSnapshot,
-			Block:            *event.Block,
+			GatewayID:           gatewayID,
+			SurfaceSessionID:    event.SurfaceSessionID,
+			ChatID:              chatID,
+			ActorUserID:         actorUserID,
+			WorkspaceRoot:       a.previewWorkspaceRoot(event.SurfaceSessionID, *event.Block),
+			ThreadCWD:           a.previewThreadCWD(event.SurfaceSessionID, *event.Block),
+			PreviewGrantKey:     a.previewGrantKey(gatewayID, event.SurfaceSessionID, *event.Block),
+			OutputFileMode:      requestedOutputFileMode(event),
+			OutputTurnStartedAt: event.OutputTurnStartedAt,
+			TurnDiffSnapshot:    event.TurnDiffSnapshot,
+			Block:               *event.Block,
 		}
 		var (
 			previewResult previewpkg.FinalBlockPreviewResult

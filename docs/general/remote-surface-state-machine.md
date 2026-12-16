@@ -1,8 +1,8 @@
 # Remote Surface 核心状态机
 
 > Type: `general`
-> Updated: `2026-12-14`
-> Summary: 飞书话题空闲时可切换已有会话；新目标可用并持久化后才改变绑定，失败或重启保留已提交目标；消息撤回按消息归属处理，不要求任务操作者身份。
+> Updated: `2026-12-16`
+> Summary: 说明原始用户轮次与飞书自动附件发送的边界。
 > 1. visible 但 contract mismatch 的 workspace/session 仍然可见，不会再被 `/list`、`/use`、workspace recency、target picker 直接吞掉；
 > 2. 这些 mismatch 候选不会再假装“可直接接管”；
 > 3. detached `/use`、headless exact-thread restore、workspace attach、startup resume、`/mode` backend switch、`/claudeprofile`、`/codexprofile`、`/opencodeprofile` 现在都会统一先判定 `attach visible compatible / reuse managed compatible / restart managed incompatible / fresh-start matching headless / reject`，而不是各自维护平行 continuation；
@@ -1198,7 +1198,8 @@ Codex headless 的 `/workspace list`、`/list`、`/use`、`/useall` 在接入 de
 1. 普通用户输入 item：
    1. `SourceMessageID` / `SourceMessageIDs` 用于 pending、typing、revoke、reaction 投影。
    2. 最终回复默认 reply 到同一条原用户消息。
-   3. 显式请求交付文件时，队列保留原始用户文本，交付格式提示仅加入实际模型输入。附件使用最终回复对应的原飞书会话和发送身份。
+   3. 飞书私聊和话题的普通用户输入保留原队列文本，只对实际模型输入追加成品标记规则。群主界面维持显式前缀。自动发送只接受仍有同一 surface、turn 和用户队列项的最终回复；取该轮开始时间校验文件，桌面同步、历史回放、定时任务和中间消息不因此获得自动发送权限。
+   4. 交付仅使用原飞书会话和发送身份。自动模式要求工作区 `outputs/` 中本轮新写入的常用成品，拒绝隐藏路径、符号链接和不支持的类型。按会话、源消息、轮次、路径及内容去重，不缓存文件正文。发送失败不拦截队列，用户可通过现有文件选择器核对后补发。
 2. autowhip item：
    1. `SourceMessageID` 为空，不再触发 pending / typing / thumbs projection。
    2. `ReplyToMessageID` 单独保留原用户消息锚点。

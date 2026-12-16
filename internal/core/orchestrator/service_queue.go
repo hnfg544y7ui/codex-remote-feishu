@@ -812,9 +812,9 @@ func (s *Service) renderTextToSurfaceWithSource(surface *state.SurfaceConsoleRec
 		block := blocks[i]
 		block.ThreadTitle = title
 		block.ThemeKey = themeKey
-		block.Final = final
-		block.TemporarySessionLabel = temporarySessionLabel
+		block.Final, block.TemporarySessionLabel = final, temporarySessionLabel
 		event := eventcontract.Event{
+			OutputTurnStartedAt:  s.outputTurnStart(surface, instanceKey, threadID, turnID),
 			Kind:                 eventcontract.KindBlockCommitted,
 			SurfaceSessionID:     surface.SurfaceSessionID,
 			SourceMessageID:      replySourceMessageID,
