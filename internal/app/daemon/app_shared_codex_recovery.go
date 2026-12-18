@@ -2,11 +2,14 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
 	"github.com/kxn/codex-remote-feishu/internal/app/daemon/codexupgraderuntime"
+	"github.com/kxn/codex-remote-feishu/internal/app/sharedcodex"
 )
 
 func (a *App) sharedCodexRecoveryTargetsLocked() map[string]codexupgraderuntime.SharedClientTarget {
@@ -28,6 +31,48 @@ func (a *App) sharedCodexRecoveryTargetsLocked() map[string]codexupgraderuntime.
 		targets[surface.SurfaceSessionID] = target
 	}
 	return targets
+}
+
+// Headless retries can outlive the first client wait. Only a healthy, unchanged
+// owner can extend it. Never repeat the upgrade or restart an old wrapper.
+func (a *App) waitForSharedCodexRebind(ctx context.Context, owner sharedcodex.Maintenance, tx *codexupgraderuntime.Transaction, expected sharedcodex.Status, replaced bool, interval time.Duration) error {
+	for attempt := 1; ; attempt++ {
+		window, cancel := context.WithTimeout(ctx, interval)
+		err := a.waitSharedCodexClients(window, tx, replaced)
+		cancel()
+		if ctx.Err() != nil {
+			return fmt.Errorf("等待原会话的新共享客户端恢复超时：%w", ctx.Err())
+		}
+		if err != nil && !errors.Is(err, context.DeadlineExceeded) {
+			return err
+		}
+		if err == nil && attempt == 1 {
+			return nil
+		}
+		// Probe outside the daemon lock. A late client may have reattached
+		// to a different backend since the maintenance response.
+		status, probeErr := owner.Status(ctx)
+		if probeErr != nil {
+			return fmt.Errorf("复核共享后端状态失败：%w", probeErr)
+		}
+		if status.State != "running" || status.Busy || status.Problem != "" ||
+			status.Generation != expected.Generation || status.Version != expected.Version || status.Endpoint != expected.Endpoint {
+			return fmt.Errorf("等待原会话期间共享后端状态或运行代次发生变化")
+		}
+		if err == nil {
+			a.mu.Lock()
+			ready, checkErr := a.sharedCodexClientsReadyLocked(tx, replaced)
+			a.mu.Unlock()
+			if checkErr != nil {
+				return checkErr
+			}
+			if !ready {
+				return fmt.Errorf("复核共享后端期间原会话连接已变化")
+			}
+			return nil
+		}
+		log.Printf("shared Codex recovery waiting for client: tx=%s generation=%d window=%d", tx.ID, expected.Generation, attempt)
+	}
 }
 
 func (a *App) waitSharedCodexClients(ctx context.Context, tx *codexupgraderuntime.Transaction, replaced bool) error {

@@ -61,11 +61,13 @@ func (a *App) runSharedCodexUpgrade(ctx context.Context, tx *codexupgraderuntime
 	// The shared transport exits its old wrapper on native disconnect. Existing
 	// surface recovery creates a new wrapper ID; never send child.restart to the
 	// transaction's obsolete IDs or treat their old snapshots as fresh evidence.
-	recoveryCtx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	recoveryCtx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	var replaced bool
 	if c != nil {
 		if status, probeErr := c.Status(recoveryCtx); probeErr == nil && status.State == "running" && !status.Busy && before.Generation > 0 && status.Generation > 0 {
-			if restoreErr := a.waitSharedCodexClients(recoveryCtx, tx, status.Generation != before.Generation); restoreErr != nil {
+			replaced = status.Generation != before.Generation
+			if restoreErr := a.waitForSharedCodexRebind(recoveryCtx, c, tx, status, replaced, time.Minute); restoreErr != nil {
 				if err == nil {
 					err = fmt.Errorf("共享后端连接恢复失败：%w", restoreErr)
 				} else {
@@ -77,6 +79,15 @@ func (a *App) runSharedCodexUpgrade(ctx context.Context, tx *codexupgraderuntime
 		}
 	}
 	a.mu.Lock()
+	if recovered {
+		// Recheck and release the dispatch hold under the same lock.
+		if ready, checkErr := a.sharedCodexClientsReadyLocked(tx, replaced); !ready || checkErr != nil {
+			recovered = false
+			if checkErr != nil {
+				err = checkErr
+			}
+		}
+	}
 	if recovered {
 		events := a.finishStandaloneCodexUpgradeLocked(tx)
 		if len(events) != 0 {
